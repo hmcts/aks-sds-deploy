@@ -76,31 +76,31 @@ parameters:
     type: object
     default:
       - env: 'sbox'
-        serviceConnection: 'OPS-APPROVAL-GATE-SBOX-ENVS'
+        serviceConnection: 'DTS-SHAREDSERVICES-SBOX-WIF'
       - env: 'dev'
         dependsOn: 'sbox'
-        serviceConnection: 'OPS-APPROVAL-GATE-DEV-ENVS'
+        serviceConnection: 'DTS-SHAREDSERVICES-DEV-WIF'
       - env: 'demo'
         dependsOn: 'sbox'
-        serviceConnection: 'OPS-APPROVAL-GATE-DEMO-ENVS'
+        serviceConnection: 'DTS-SHAREDSERVICES-DEMO-WIF'
       - env: 'ithc'
         dependsOn: 'sbox'
-        serviceConnection: 'OPS-APPROVAL-GATE-ITHC-ENVS'
+        serviceConnection: 'DTS-SHAREDSERVICES-ITHC-WIF'
       - env: 'ptlsbox'
         dependsOn: 'sbox'
-        serviceConnection: 'OPS-APPROVAL-GATE-PTLSBOX-ENVS'
+        serviceConnection: 'DTS-SHAREDSERVICESPTL-SBOX-WIF'
       - env: 'test'
         dependsOn: 'sbox'
-        serviceConnection: 'OPS-APPROVAL-GATE-TEST-ENVS'
+        serviceConnection: 'DTS-SHAREDSERVICES-TEST-WIF'
       - env: 'stg'
         dependsOn: 'sbox'
-        serviceConnection: 'OPS-APPROVAL-GATE-STG-ENVS'
+        serviceConnection: 'DTS-SHAREDSERVICES-STG-WIF'
       - env: 'ptl'
         dependsOn: 'ptlsbox'
-        serviceConnection: 'OPS-APPROVAL-GATE-PTL-ENVS'
+        serviceConnection: 'DTS-SHAREDSERVICESPTL-WIF'
       - env: 'prod'
         dependsOn: 'stg'
-        serviceConnection: 'OPS-APPROVAL-GATE-PROD-ENVS'
+        serviceConnection: 'DTS-SHAREDSERVICES-PROD-WIF'
 
 variables:
   - name: timeoutInMinutes
@@ -155,11 +155,10 @@ stages:
             parameters:
               keyvaultName: "infra-vault-nonprod"
               keyvaultSecret: "azure-devops-sp-token"
-              serviceConnection: "DCD-CFT-Sandbox"
+              serviceConnection: "DCD-CFT-Sandbox-WIF"
               overrideAction: ${{ parameters.action }}
               projectName: ${{ variables.project }}
               environment: "sbox"
-              runManualStart: true
 
   - ${{ each component in parameters.environment_components }}:
       - stage: "CheckingClusters_${{ component.env }}"
@@ -215,6 +214,7 @@ stages:
                   environment: ${{ component.env }}
                   component: "00-genesis"
                   serviceConnection: ${{ component.serviceConnection }}
+                  fallbackGenerateIdToken: true
                   terraformInitSubscription: ${{ variables.tfInitSub }}
                   product: $(product)
                   publishPlanResults: ${{ variables.publishPlanResults }}
@@ -240,6 +240,7 @@ stages:
                   environment: ${{ component.env }}
                   location: ${{ parameters.location }}
                   serviceConnection: ${{ component.serviceConnection }}
+                  fallbackGenerateIdToken: true
                   stack: "07-network-rg"
                   project: $(project)
                   tfInitSub: ${{ variables.tfInitSub }}
@@ -264,7 +265,8 @@ stages:
                   overrideAction: ${{ parameters.action }}
                   environment: ${{ component.env  }}
                   component: "01-network"
-                  serviceConnection: "OPS-APPROVAL-GATE-MGMT-ENVS"
+                  serviceConnection: "DTS-MGMT-WIF"
+                  fallbackGenerateIdToken: true
                   backendResourceGroupName: "azure-control-${{ component.env }}-rg"
                   backendStorageAccountName: "$(STORAGE_ACCOUNT)"
                   terraformInitSubscription: ${{ variables.tfInitSub }}
@@ -293,6 +295,7 @@ stages:
                   environment: ${{ component.env }}
                   component: "05-mis"
                   serviceConnection: ${{ component.serviceConnection }}
+                  fallbackGenerateIdToken: true
                   terraformInitSubscription: ${{ variables.tfInitSub }}
                   product: $(product)
                   publishPlanResults: ${{ variables.publishPlanResults }}
@@ -337,6 +340,7 @@ stages:
                   environment: ${{ component.env }}
                   location: ${{ parameters.location }}
                   serviceConnection: ${{ component.serviceConnection }}
+                  fallbackGenerateIdToken: true
                   stack: "aks"
                   project: $(project)
                   tfInitSub: ${{ variables.tfInitSub }}
@@ -427,4 +431,4 @@ stages:
         steps:
           - template: steps/terraform-plan-analyse.yaml@cnp-azuredevops-libraries
             parameters:
-              serviceConnection: DTS-CFTPTL-INTSVC
+              serviceConnection: DTS-CFTPTL-INTSVC-WIF
