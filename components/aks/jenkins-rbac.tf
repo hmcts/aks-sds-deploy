@@ -49,8 +49,8 @@ locals {
 }
 
 provider "azurerm" {
-  subscription_id            = local.jenkins_environment_mis[var.env].subscription_id
-  skip_provider_registration = "true"
+  subscription_id                 = local.jenkins_environment_mis[var.env].subscription_id
+  resource_provider_registrations = "none"
   features {}
   alias = "jenkins_mi"
 }

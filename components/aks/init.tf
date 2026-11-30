@@ -7,7 +7,7 @@ terraform {
   required_providers {
     azurerm = {
       source                = "hashicorp/azurerm"
-      version               = "4.9.0"
+      version               = "5.15.0"
       configuration_aliases = [azurerm.hmcts-control]
     }
     azapi = {
@@ -18,7 +18,7 @@ terraform {
 }
 
 provider "azurerm" {
-  skip_provider_registration = "true"
+  resource_provider_registrations = "none"
   features {}
 }
 
@@ -40,37 +40,37 @@ locals {
 }
 
 provider "azurerm" {
-  subscription_id            = local.acr[var.project].subscription
-  skip_provider_registration = "true"
+  subscription_id                 = local.acr[var.project].subscription
+  resource_provider_registrations = "none"
   features {}
   alias = "acr"
 }
 
 provider "azurerm" {
-  subscription_id            = local.acr["global"].subscription
-  skip_provider_registration = "true"
+  subscription_id                 = local.acr["global"].subscription
+  resource_provider_registrations = "none"
   features {}
   alias = "global_acr"
 }
 
 provider "azurerm" {
-  subscription_id            = local.acr["sds_sbox"].subscription
-  skip_provider_registration = "true"
+  subscription_id                 = local.acr["sds_sbox"].subscription
+  resource_provider_registrations = "none"
   features {}
   alias = "sds_sbox_acr"
 }
 
 provider "azurerm" {
-  alias                      = "hmcts-control"
-  skip_provider_registration = "true"
+  alias                           = "hmcts-control"
+  resource_provider_registrations = "none"
   features {}
   subscription_id = "04d27a32-7a07-48b3-95b8-3c8691e1a263"
 }
 
 #Prod provider is currently having issue with access but provider needs initialised for upgrade so logic is being added to try circumvent it
 provider "azurerm" {
-  subscription_id            = local.is_prod ? local.acr["ss"].subscription : "74dacd4f-a248-45bb-a2f0-af700dc4cf68"
-  skip_provider_registration = "true"
+  subscription_id                 = local.is_prod ? local.acr["ss"].subscription : "74dacd4f-a248-45bb-a2f0-af700dc4cf68"
+  resource_provider_registrations = "none"
   features {}
   alias = "dts-ss-stg"
 }
