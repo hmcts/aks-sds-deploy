@@ -1,6 +1,6 @@
 ---
 version: 0.33.3
-title: "Update aks version"
+name: "Update aks version"
 {{ $environment := (requiredEnv "CURRENT_ITER_ENVIRONMENT") }}
 {{ $aks_name := (index .environments $environment).aks_name }}
 {{ $aks_resource_group := (index .environments $environment).aks_resource_group }}
@@ -26,8 +26,6 @@ sources:
     name: Get latest AKS version for a given region {{ $aks_name }}
     spec:
       command: ./updatecli/get-latest-aks-upgrade-version.sh {{ $aks_name }} {{ $aks_resource_group }} {{ $aks_subscription }} {{ $environment }}
-      versionfilter:
-        kind: semver
     transformers:
       - findsubmatch:
           pattern: ((\d+\.)?(\d+))?(\*|\.\d+)
@@ -41,17 +39,18 @@ targets:
     scmid: default
     spec:
       file: "environments/aks/{{ $environment }}.tfvars"
-      matchpattern: 'kubernetes_version\s+=\s+"(\d+\.)?(\d+\.)?(\*|\d+)\"'
-      content: 'kubernetes_version = "{{ source `latestAksVersion` }}"'
+      matchpattern: 'kubernetes_cluster_version\s+=\s+"(\d+\.)?(\d+\.)?(\*|\d+)\"'
+      content: 'kubernetes_cluster_version        = "{{ source `latestAksVersion` }}"'
 
-pullrequests:
+actions:
   default:
-    kind: github
+    kind: github/pullrequest
     scmid: default
     title: >-
       [updatecli] [{{ $environment }}] Bump AKS version to {{ source "latestAksVersion" }}
     spec:
-      automerge: false
+      merge:
+        strategy: manual
       draft: false
       description: |
         Bump major aks version to {{ source "latestAksVersion" }}
