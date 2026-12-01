@@ -71,7 +71,7 @@ provider "azurerm" {
 # environment's identity has no access to the stg subscription, so point it at the
 # environment's own subscription to avoid a 403 during provider initialisation.
 provider "azurerm" {
-  subscription_id            = local.is_dev ? "74dacd4f-a248-45bb-a2f0-af700dc4cf68" : data.azurerm_subscription.current.subscription_id
+  subscription_id                 = local.is_dev ? "74dacd4f-a248-45bb-a2f0-af700dc4cf68" : data.azurerm_subscription.current.subscription_id
   resource_provider_registrations = "none"
   features {}
   alias = "dts-ss-stg"
