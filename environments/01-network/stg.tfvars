@@ -6,6 +6,7 @@ aks_01_subnet_cidr_blocks              = "10.148.16.0/20"
 iaas_subnet_cidr_blocks                = "10.148.32.0/25"
 application_gateway_subnet_cidr_blocks = "10.148.32.128/25"
 postgresql_subnet_cidr_blocks          = "10.148.40.0/25"
+postgresql_subnet_expanded_cidr_blocks = "10.148.44.0/22"
 
 additional_subnets = [
   {
@@ -23,7 +24,11 @@ additional_subnets = [
   {
     name           = "private-endpoints"
     address_prefix = "10.148.36.0/22"
-  }
+  },
+  {
+    name           = "azure-loadbalancers"
+    address_prefix = "10.148.42.0/26"
+  },
 ]
 
 
@@ -36,12 +41,12 @@ private_dns_zones = [
 
 hub = "prod"
 
-application_gateway_routes = [
+additional_routes_application_gateway = [
   {
     name                   = "ss-dev-vnet"
     address_prefix         = "10.145.0.0/18"
     next_hop_type          = "VirtualAppliance"
-    next_hop_in_ip_address = "10.11.8.36"
+    next_hop_in_ip_address = "10.11.72.36"
   },
   {
     name                   = "ss-ptl-vnet"
@@ -61,6 +66,48 @@ application_gateway_routes = [
     next_hop_type          = "VirtualAppliance"
     next_hop_in_ip_address = "10.11.8.36"
   },
+  {
+    name                   = "Interim-Hosting-12"
+    address_prefix         = "10.23.12.0/22"
+    next_hop_type          = "VirtualAppliance"
+    next_hop_in_ip_address = "10.11.8.36"
+  },
+  {
+    name                   = "Interim-Hosting-16"
+    address_prefix         = "10.25.16.0/24"
+    next_hop_type          = "VirtualAppliance"
+    next_hop_in_ip_address = "10.11.8.36"
+  },
+  {
+    name                   = "dynatrace-nonprod-vnet"
+    address_prefix         = "10.10.80.0/24"
+    next_hop_type          = "VirtualAppliance"
+    next_hop_in_ip_address = "10.11.72.36"
+  },
+  {
+    name                   = "jbox-prod"
+    address_prefix         = "10.24.250.0/24"
+    next_hop_type          = "VirtualAppliance"
+    next_hop_in_ip_address = "10.11.8.36"
+  },
+  {
+    name                   = "hub-github-network-prod-vnet"
+    address_prefix         = "10.10.232.0/24"
+    next_hop_type          = "VirtualAppliance"
+    next_hop_in_ip_address = "10.11.8.36" # https://portal.azure.com/#@HMCTS.NET/resource/subscriptions/0978315c-75fe-4ada-9d11-1eb5e0e0b214/resourceGroups/hmcts-hub-prod-int/providers/Microsoft.Network/loadBalancers/hmcts-hub-prod-int-palo-lb/frontendIpPool
+  },
+  {
+    name                   = "cft-aat-aks00"
+    address_prefix         = "10.10.128.0/20"
+    next_hop_type          = "VirtualAppliance"
+    next_hop_in_ip_address = "10.11.8.36"
+  },
+  {
+    name                   = "cft-aat-aks01"
+    address_prefix         = "10.10.144.0/20"
+    next_hop_type          = "VirtualAppliance"
+    next_hop_in_ip_address = "10.11.8.36"
+  },
 ]
 
 additional_routes = [
@@ -69,6 +116,12 @@ additional_routes = [
     address_prefix         = "10.0.0.0/8"
     next_hop_type          = "VirtualAppliance"
     next_hop_in_ip_address = "10.11.8.36"
+  },
+  {
+    name                   = "bau-bais_private_stg"
+    address_prefix         = "10.225.251.128/28"
+    next_hop_type          = "VirtualAppliance"
+    next_hop_in_ip_address = "10.11.72.36"
   },
   {
     name                   = "172_16_0_0"
@@ -93,5 +146,35 @@ additional_routes = [
     address_prefix         = "10.24.254.130/32"
     next_hop_type          = "VirtualAppliance"
     next_hop_in_ip_address = "10.11.8.36"
+  },
+  {
+    name                   = "CGW-Proxy"
+    address_prefix         = "10.24.1.253/32"
+    next_hop_type          = "VirtualAppliance"
+    next_hop_in_ip_address = "10.11.8.36"
+  },
+  {
+    name                   = "Interim-Hosting-12"
+    address_prefix         = "10.23.12.0/22"
+    next_hop_type          = "VirtualAppliance"
+    next_hop_in_ip_address = "10.11.8.36"
+  },
+  {
+    name                   = "Interim-Hosting-16"
+    address_prefix         = "10.25.16.0/24"
+    next_hop_type          = "VirtualAppliance"
+    next_hop_in_ip_address = "10.11.8.36"
+  },
+  {
+    name                   = "ss-dev-vnet"
+    address_prefix         = "10.145.0.0/18"
+    next_hop_type          = "VirtualAppliance"
+    next_hop_in_ip_address = "10.11.72.36"
+  },
+  {
+    name                   = "ss-test-vnet"
+    address_prefix         = "10.141.0.0/18"
+    next_hop_type          = "VirtualAppliance"
+    next_hop_in_ip_address = "10.11.72.36"
   }
 ]

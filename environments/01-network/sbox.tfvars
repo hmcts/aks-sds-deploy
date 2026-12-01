@@ -6,6 +6,7 @@ aks_01_subnet_cidr_blocks              = "10.140.16.0/20"
 iaas_subnet_cidr_blocks                = "10.140.32.0/25"
 application_gateway_subnet_cidr_blocks = "10.140.32.128/25"
 postgresql_subnet_cidr_blocks          = "10.140.40.0/25"
+postgresql_subnet_expanded_cidr_blocks = "10.140.42.0/23"
 
 additional_subnets = [
   {
@@ -21,8 +22,15 @@ additional_subnets = [
     address_prefix = "10.140.34.0/25"
   },
   {
-    name           = "private-endpoints"
-    address_prefix = "10.140.36.0/22"
+    name              = "private-endpoints"
+    address_prefix    = "10.140.36.0/22"
+    service_endpoints = ["Microsoft.Storage"]
+    delegations = {
+      appService = {
+        service_name = "Microsoft.Web/serverFarms"
+        actions      = ["Microsoft.Network/virtualNetworks/subnets/action"]
+      }
+    }
   },
 ]
 

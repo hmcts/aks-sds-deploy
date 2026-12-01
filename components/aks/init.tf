@@ -7,13 +7,18 @@ terraform {
   required_providers {
     azurerm = {
       source                = "hashicorp/azurerm"
-      version               = "3.44.1"
+      version               = "4.9.0"
       configuration_aliases = [azurerm.hmcts-control]
+    }
+    azapi = {
+      source  = "azure/azapi"
+      version = "~> 1.15.0"
     }
   }
 }
 
 provider "azurerm" {
+  skip_provider_registration = "true"
   features {}
 }
 
@@ -31,6 +36,7 @@ locals {
   }
   is_sbox = var.env == "sbox" ? true : false
   is_dev  = var.env == "dev" ? true : false
+  is_prod = var.env == "prod" ? true : false
 }
 
 provider "azurerm" {
@@ -61,10 +67,12 @@ provider "azurerm" {
   subscription_id = "04d27a32-7a07-48b3-95b8-3c8691e1a263"
 }
 
-
+# Only "dev" actually uses this provider (mi_stg_rg/dev_to_stg in aks.tf); every other
+# environment's identity has no access to the stg subscription, so point it at the
+# environment's own subscription to avoid a 403 during provider initialisation.
 provider "azurerm" {
-  alias                      = "dts-ss-stg"
+  subscription_id            = local.is_dev ? "74dacd4f-a248-45bb-a2f0-af700dc4cf68" : data.azurerm_subscription.current.subscription_id
   skip_provider_registration = "true"
   features {}
-  subscription_id = "74dacd4f-a248-45bb-a2f0-af700dc4cf68"
+  alias = "dts-ss-stg"
 }

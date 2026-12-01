@@ -7,7 +7,11 @@ terraform {
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = "3.44.1"
+      version = "4.9.0"
+    }
+    azuread = {
+      source  = "hashicorp/azuread"
+      version = "2.53.1"
     }
   }
 }
@@ -16,5 +20,6 @@ variable "subscription_id" {}
 
 provider "azurerm" {
   features {}
-  subscription_id = var.subscription_id
+  skip_provider_registration = "true"
+  subscription_id            = var.subscription_id
 }

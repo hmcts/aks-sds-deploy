@@ -9,7 +9,9 @@ locals {
 
   is_sbox = var.env == "sbox" ? true : false
 
-  common_tags = module.ctags.common_tags
+  common_tags = merge(module.ctags.common_tags, {
+    managedBy = var.managedBy
+  })
 
   log_analytics_env_mapping = {
     sandbox = ["sbox", "ptlsbox"]
@@ -33,6 +35,10 @@ locals {
   }
   log_analytics_subscription_id = local.log_analytics_workspace[[for x in keys(local.log_analytics_env_mapping) : x if contains(local.log_analytics_env_mapping[x], var.env)][0]].subscription_id
   resolved_name                 = local.log_analytics_workspace[[for x in keys(local.log_analytics_env_mapping) : x if contains(local.log_analytics_env_mapping[x], var.env)][0]].name
+
+  private_dns_vnet_link_principal_ids_by_env = {
+    ptlsbox = "b8f08f77-4ce2-43d5-a23b-c7ca735eca02"
+  }
 }
 
 module "ctags" {
@@ -45,7 +51,4 @@ module "ctags" {
 
 variable "expiresAfter" {
   default = "3000-01-01"
-}
-variable "service_operator_settings_enabled" {
-  default = false
 }

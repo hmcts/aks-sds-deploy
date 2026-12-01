@@ -5,6 +5,12 @@ variable "builtFrom" {}
 
 variable "product" {}
 
+variable "managedBy" {
+  description = "Team responsible for managing these resources"
+  type        = string
+  default     = "DTS Platform Operations"
+}
+
 variable "enable_debug" {}
 
 variable "control_vault" {}
@@ -30,7 +36,9 @@ variable "application_gateway_subnet_cidr_blocks" {}
 
 variable "postgresql_subnet_cidr_blocks" {}
 
-variable "application_gateway_routes" {
+variable "postgresql_subnet_expanded_cidr_blocks" {}
+
+variable "additional_routes_application_gateway" {
   default = []
 }
 # Remote State

@@ -10,21 +10,24 @@ parameters:
   builtFrom: ''
   product: ''
   serviceConnection: ''
+  fallbackGenerateIdToken: false
   action: ''
   setClusterNumbersEnvVar: false
+  publishPlanResults: false
 
 steps:
 
-  - template: steps/set-build-repo-suffix-env-var.yaml@cnp-azuredevops-libraries           
+  - template: steps/set-build-repo-suffix-env-var.yaml@cnp-azuredevops-libraries
   - template: steps/terraform.yaml@cnp-azuredevops-libraries
-    
     parameters:
       overrideAction: ${{ parameters.action }}
       environment: ${{ parameters.environment }}
       component: ${{ parameters.stack }}
       serviceConnection: ${{ parameters.serviceConnection }}
+      fallbackGenerateIdToken: ${{ parameters.fallbackGenerateIdToken }}
       terraformInitSubscription: ${{ parameters.tfInitSub }}
       product: ${{ parameters.product }}
+      publishPlanResults: ${{ parameters.publishPlanResults }}
       location: ${{ parameters.location }}
       tfVarsFile: "$(System.DefaultWorkingDirectory)/$(buildRepoSuffix)/environments/${{ parameters.stack }}/${{ parameters.environment }}.tfvars"
       planCommandOptions: "-var project=${{ parameters.project }} -var control_vault=$(controlKeyVault) ${{ parameters.targetCommand }} "
@@ -35,7 +38,7 @@ steps:
         Write-Host "##vso[task.setvariable variable=tfVersion]$tfVersion"
       displayName: Set terraform version env variable
 
-    - task: TerraformCLI@0
+    - task: TerraformCLI@2
       displayName: Terraform output
       inputs:
         command: output

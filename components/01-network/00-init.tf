@@ -7,7 +7,7 @@ terraform {
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = "3.44.1"
+      version = "4.9.0"
     }
   }
 }
@@ -75,4 +75,11 @@ provider "azurerm" {
   skip_provider_registration = "true"
   features {}
   alias = "vpn"
+}
+
+provider "azurerm" {
+  subscription_id            = "df72bb30-d6fb-47bd-82ee-5eb87473ddb3"
+  skip_provider_registration = "true"
+  features {}
+  alias = "dlrm-ingest-sbox"
 }

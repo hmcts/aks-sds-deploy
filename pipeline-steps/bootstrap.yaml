@@ -1,45 +1,55 @@
 parameters:
   service: ''
+  serviceConnection: ''
   environment: ''
   project: ''
   command: ''
   clusterName: ''
 
 steps:
-
+- checkout: self
 - template: steps/keyvault-read.yaml@cnp-azuredevops-libraries
   parameters:
-    serviceConnection: $(serviceConnection)
+    serviceConnection: ${{ parameters.serviceConnection }}
     environment: ${{ parameters.environment }}
 
-- task: AzureCLI@1
+- task: AzureCLI@2
   displayName: 'Setup Authentication'
   inputs:
-      azureSubscription: $(serviceConnection)
+      azureSubscription: ${{ parameters.serviceConnection }}
       addSpnToEnvironment: true
       scriptLocation: inlineScript
+      scriptType: bash
       failOnStandardError: 'true'
       inlineScript: |   
-        echo "##vso[task.setvariable variable=AZURE_MI_ID]$(az identity show --resource-group genesis-rg --name aks-$(env)-mi --query="clientId" -o tsv)"
+        echo "##vso[task.setvariable variable=AZURE_MI_ID]$(az identity show --resource-group genesis-rg --name aks-${{ parameters.environment }}-mi --query="clientId" -o tsv)"
 
 - task: Bash@3
   displayName: 'Bootstrap Replacement'
   inputs:
       targetType: 'inline'
-      workingDirectory: '$(System.DefaultWorkingDirectory)/kubernetes/charts/aad-pod-identities'
+      workingDirectory: 'aks-sds-deploy/kubernetes/charts/aad-pod-identities'
       script: |
             sed -i 's|AZURE_SUBSCRIPTION|$(ARM_SUBSCRIPTION_ID)|g' 'aks-sops-role.yaml'
             sed -i 's|AZURE_ENVIRONMENT|$(env)|g' 'aks-sops-role.yaml'
             sed -i 's|MI_CLIENTID|$(AZURE_MI_ID)|g' 'aks-sops-role.yaml'
             cat aks-sops-role.yaml
 
-- task: AzureCLI@1
+- script: |
+    wget -q https://github.com/Azure/kubelogin/releases/download/v0.2.19/kubelogin-linux-amd64.zip
+    unzip kubelogin-linux-amd64.zip
+    sudo mv bin/linux_amd64/kubelogin /usr/bin
+  displayName: 'Install kubelogin'
+
+- task: AzureCLI@2
   displayName: 'Bootstrap'
-  condition: and(succeeded(), eq(variables['action'], 'apply'))
+  env:
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
   inputs:
-    azureSubscription: $(serviceConnection)
+    azureSubscription: ${{ parameters.serviceConnection }}
     addSpnToEnvironment: true
-    scriptType: shell
+    scriptType: bash
+    workingDirectory: aks-sds-deploy/bootstrap
     failOnStandardError: 'false'
-    scriptPath: bootstrap/bootstrap.sh
-    arguments: $(project) aks $(env) $(controlKeyVault) $(serviceConnection) "$(clusters)" deploy 
+    scriptPath: aks-sds-deploy/bootstrap/bootstrap.sh
+    arguments: $(project) aks $(env) $(controlKeyVault) ${{ parameters.serviceConnection }} "$(clusters)" deploy 

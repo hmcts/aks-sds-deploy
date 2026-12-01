@@ -1,25 +1,49 @@
-name: ${{ parameters.action }} - ${{ parameters.env }}.${{ parameters.cluster }}.${{ parameters.location }}
 
-trigger: none
+
+trigger:
+  branches:
+    include:
+      - master
+  paths:
+    include:
+      - azure-pipelines.yml
+      - pipeline-steps/**
+      - bootstrap/**
+      - components/**
+      - environments/**
+      - scripts/**
+
+pr:
+  branches:
+    include:
+      - master
+  paths:
+    include:
+      - azure-pipelines.yml
+      - pipeline-steps/**
+      - bootstrap/**
+      - components/**
+      - environments/**
+      - scripts/**
 
 resources:
   repositories:
-  - repository: cnp-azuredevops-libraries
-    type: github
-    ref: refs/heads/master
-    name: hmcts/cnp-azuredevops-libraries
-    endpoint: 'hmcts (1)'
-
-pool:
-  vmImage: "ubuntu-latest"
-
-
+    - repository: cnp-azuredevops-libraries
+      type: github
+      ref: refs/heads/master
+      name: hmcts/cnp-azuredevops-libraries
+      endpoint: 'hmcts'
+    - repository: sds-flux-config
+      type: github
+      ref: refs/heads/master
+      name: hmcts/sds-flux-config
+      endpoint: 'hmcts'
 
 parameters:
   - name: action
     displayName: action
     type: string
-    default: "plan"
+    default: plan
     values:
       - plan
       - apply
@@ -27,11 +51,11 @@ parameters:
   - name: cluster
     displayName: Cluster
     type: string
-    default: "All"
+    default: All
     values:
-      - "All"
-      - "00"
-      - "01"
+      - 'All'
+      - '00'
+      - '01'
 
   - name: location
     displayName: Location
@@ -39,190 +63,372 @@ parameters:
     default: "UK South"
     values:
       - "UK South"
-      - "UK West"
 
-  - name: env
-    displayName: Environment
+  - name: agentPoolType
+    displayName: Agent Type
     type: string
-    default: "sbox"
+    default: hosted
     values:
-      - ithc
-      - dev
-      - demo
-      - sbox
-      - ptlsbox
-      - test
-      - stg
-      - ptl
-      - prod
+      - hosted
+      - self-hosted
+
+  - name: environment_components
+    type: object
+    default:
+      - env: 'sbox'
+        serviceConnection: 'DTS-SHAREDSERVICES-SBOX-WIF'
+      - env: 'dev'
+        dependsOn: 'sbox'
+        serviceConnection: 'DTS-SHAREDSERVICES-DEV-WIF'
+      - env: 'demo'
+        dependsOn: 'sbox'
+        serviceConnection: 'DTS-SHAREDSERVICES-DEMO-WIF'
+      - env: 'ithc'
+        dependsOn: 'sbox'
+        serviceConnection: 'DTS-SHAREDSERVICES-ITHC-WIF'
+      - env: 'ptlsbox'
+        dependsOn: 'sbox'
+        serviceConnection: 'DTS-SHAREDSERVICESPTL-SBOX-WIF'
+      - env: 'test'
+        dependsOn: 'sbox'
+        serviceConnection: 'DTS-SHAREDSERVICES-TEST-WIF'
+      - env: 'stg'
+        dependsOn: 'sbox'
+        serviceConnection: 'DTS-SHAREDSERVICES-STG-WIF'
+      - env: 'ptl'
+        dependsOn: 'ptlsbox'
+        serviceConnection: 'DTS-SHAREDSERVICESPTL-WIF'
+      - env: 'prod'
+        dependsOn: 'stg'
+        serviceConnection: 'DTS-SHAREDSERVICES-PROD-WIF'
 
 variables:
   - name: timeoutInMinutes
-    value: 60
-  - name: agentPool
-    value: ubuntu-20.04 
+    value: '60'
+  - name: hostedVmImage
+    value: ubuntu-latest
+  - name: selfHostedAgentPool
+    value: hmcts-cftptl-agent-pool
   - name: project
     value: ss
-  - name: serviceConnection
-    value: OPS-APPROVAL-GATE-${{ parameters.env }}-ENVS
   - name: tfInitSub
     value: "04d27a32-7a07-48b3-95b8-3c8691e1a263"
   - name: product
-    value: "sds-platform"
+    value: sds-platform
   - name: action
     value: ${{ parameters.action }}
   - template: vars/input-variables.yaml@cnp-azuredevops-libraries
+  - name: finalAction
+    ${{ if and(in(variables['Build.SourceBranch'], 'refs/heads/main', 'refs/heads/master'), in(variables['Build.Reason'], 'BatchedCI', 'IndividualCI', 'PullRequest', 'Schedule'))  }}:
+      value: 'apply'
+    ${{ else }}:
+      value: ${{ parameters.action }}
+  - name: publishPlanResults
+    value: false
 
+name: "AKS-SDS-Deploy - $(finalAction)"
 
 stages:
-
   - stage: Precheck
+    pool:
+      ${{ if eq(parameters.agentPoolType, 'hosted') }}:
+        vmImage: ${{ variables.hostedVmImage }}
+      ${{ else }}:
+        name: ${{ variables.selfHostedAgentPool }}
     jobs:
-      - job:
-        pool:
-          vmImage: ${{ variables.agentPool }}
-          timeoutInMinutes: ${{ variables.timeoutInMinutes }}
+      - job: PreChecks
+        timeoutInMinutes: ${{ variables.timeoutInMinutes }}
         steps:
+          - checkout: self
+            persistCredentials: true
+            fetchDepth: 0
+
+          - ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+              - checkout: cnp-azuredevops-libraries
+              - task: ShellScript@2
+                name: detect_pr_envs
+                displayName: Detect PR target environments
+                inputs:
+                  scriptPath: '$(Build.SourcesDirectory)/cnp-azuredevops-libraries/scripts/detect-pr-envs.sh'
+
           - template: steps/terraform-precheck.yaml@cnp-azuredevops-libraries
             parameters:
-              keyvaultName: 'infra-vault-nonprod'
-              keyvaultSecret: 'azure-devops-token'
-              serviceConnection: 'DCD-CFT-Sandbox'
+              keyvaultName: "infra-vault-nonprod"
+              keyvaultSecret: "azure-devops-sp-token"
+              serviceConnection: "DCD-CFT-Sandbox-WIF"
               overrideAction: ${{ parameters.action }}
+              projectName: ${{ variables.project }}
+              environment: "sbox"
 
-  - stage: Genesis
-    displayName: "Genesis"
-    jobs:
-      - job: Genesis
-        steps:
-          - template: steps/set-build-repo-suffix-env-var.yaml@cnp-azuredevops-libraries           
-          - template: steps/terraform.yaml@cnp-azuredevops-libraries
-            parameters:
-              overrideAction: ${{ parameters.action }}
-              environment: ${{ parameters.env }}
-              component: "00-genesis"
-              serviceConnection: $(serviceConnection)
-              terraformInitSubscription: ${{ variables.tfInitSub }}
-              product: $(product)
-              location: ${{ parameters.location }}
-              tfVarsFile: "$(System.DefaultWorkingDirectory)/$(buildRepoSuffix)/environments/00-genesis/${{ parameters.env }}.tfvars"
-              planCommandOptions: "-var project=$(project) -var subscription_id=$(ARM_SUBSCRIPTION_ID)"
+  - ${{ each component in parameters.environment_components }}:
+      - stage: "CheckingClusters_${{ component.env }}"
+        displayName: "Checking Clusters for ${{ component.env }}"
+        pool:
+          ${{ if eq(parameters.agentPoolType, 'hosted') }}:
+            vmImage: ${{ variables.hostedVmImage }}
+          ${{ else }}:
+            name: ${{ variables.selfHostedAgentPool }}
+        condition: and(succeeded(), or(ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.Precheck.outputs['PreChecks.detect_pr_envs.prRunAllEnvs'], 'true'), contains(dependencies.Precheck.outputs['PreChecks.detect_pr_envs.prTargetEnvs'], ',${{ component.env }},')))
+        dependsOn:
+          - ? ${{ if and(ne(component.env, 'sbox'), eq(parameters.action, 'apply')) }}
+            : - Network_${{ component.dependsOn }}
+              - Managed_Identity_${{ component.dependsOn }}
+              - Aks_${{ component.dependsOn }}
+              - BootStrapClusters_${{ component.dependsOn }}
+              - PipelineTests_${{ component.dependsOn }}
+          - ? ${{ if and(ne(component.env, 'sbox'), ne(parameters.action, 'apply')) }}
+            : - Network_${{ component.dependsOn }}
+              - Managed_Identity_${{ component.dependsOn }}
+              - Aks_${{ component.dependsOn }}
+          - ${{ else }}:
+              - Precheck
+        jobs:
+          - job: CheckingClusters
+            steps:
+              - checkout: self
+              - task: AzureCLI@2
+                displayName: "Checking available clusters"
+                name: check_clusters
+                inputs:
+                  scriptType: bash
+                  azureSubscription: ${{ component.serviceConnection }}
+                  scriptPath: "scripts/checking-clusters.sh"
 
-  - stage: Network
-    displayName: "Network"
-    jobs:
-      - job: NetworkRg
-        steps:
-          - template: pipeline-steps/deploy-service.yaml
-            parameters:
-              environment: ${{ parameters.env }}
-              location: ${{ parameters.location }}
-              serviceConnection: $(serviceConnection)
-              stack: "07-network-rg"
-              project: $(project)
-              tfInitSub: ${{ variables.tfInitSub }}
-              product: $(product)
-              action: ${{ parameters.action }}
+      - stage: Genesis_${{ component.env }}
+        displayName: "${{ upper(component.env) }}: Genesis"
+        pool:
+          ${{ if eq(parameters.agentPoolType, 'hosted') }}:
+            vmImage: ${{ variables.hostedVmImage }}
+          ${{ else }}:
+            name: ${{ variables.selfHostedAgentPool }}
+        condition: and(ne('${{ parameters.action }}', 'Destroy'), succeeded(), or(ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.Precheck.outputs['PreChecks.detect_pr_envs.prRunAllEnvs'], 'true'), contains(dependencies.Precheck.outputs['PreChecks.detect_pr_envs.prTargetEnvs'], ',${{ component.env }},')))
+        dependsOn:
+          - CheckingClusters_${{ component.env }}
+        jobs:
+          - job: Genesis
+            steps:
+              - template: steps/set-build-repo-suffix-env-var.yaml@cnp-azuredevops-libraries
+              - template: steps/terraform.yaml@cnp-azuredevops-libraries
+                parameters:
+                  overrideAction: ${{ parameters.action }}
+                  environment: ${{ component.env }}
+                  component: "00-genesis"
+                  serviceConnection: ${{ component.serviceConnection }}
+                  fallbackGenerateIdToken: true
+                  terraformInitSubscription: ${{ variables.tfInitSub }}
+                  product: $(product)
+                  publishPlanResults: ${{ variables.publishPlanResults }}
+                  location: ${{ parameters.location }}
+                  tfVarsFile: "$(System.DefaultWorkingDirectory)/$(buildRepoSuffix)/environments/00-genesis/${{ component.env }}.tfvars"
+                  planCommandOptions: "-var project=$(project) -var subscription_id=$(ARM_SUBSCRIPTION_ID)"
 
+      - stage: Network_${{ component.env }}
+        displayName: "${{ upper(component.env) }}: Network"
+        pool:
+          ${{ if eq(parameters.agentPoolType, 'hosted') }}:
+            vmImage: ${{ variables.hostedVmImage }}
+          ${{ else }}:
+            name: ${{ variables.selfHostedAgentPool }}
+        condition: and(succeeded(), or(ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.Precheck.outputs['PreChecks.detect_pr_envs.prRunAllEnvs'], 'true'), contains(dependencies.Precheck.outputs['PreChecks.detect_pr_envs.prTargetEnvs'], ',${{ component.env }},')))
+        dependsOn:
+          - Genesis_${{ component.env }}
+        jobs:
+          - job: NetworkRg
+            steps:
+              - template: pipeline-steps/deploy-service.yaml
+                parameters:
+                  environment: ${{ component.env }}
+                  location: ${{ parameters.location }}
+                  serviceConnection: ${{ component.serviceConnection }}
+                  fallbackGenerateIdToken: true
+                  stack: "07-network-rg"
+                  project: $(project)
+                  tfInitSub: ${{ variables.tfInitSub }}
+                  product: $(product)
+                  publishPlanResults: ${{ variables.publishPlanResults }}
+                  action: ${{ parameters.action }}
 
-      - job: DeployInfrastructure
-        dependsOn: NetworkRg
-        steps:
-          - template: steps/set-build-repo-suffix-env-var.yaml@cnp-azuredevops-libraries   
+          - job: DeployInfrastructure
+            dependsOn: NetworkRg
+            steps:
+              - template: steps/set-build-repo-suffix-env-var.yaml@cnp-azuredevops-libraries
+              - template: steps/keyvault-read.yaml@cnp-azuredevops-libraries
+                parameters:
+                  serviceConnection: ${{ component.serviceConnection }}
+                  environment: ${{ component.env }}
+                  subscriptionIdVariableName: "SUBSCRIPTION_ID"
+                  storageAccountVariableName: "STORAGE_ACCOUNT"
+                  keyVaultVariableName: "KEY_VAULT"
 
-          - template: steps/keyvault-read.yaml@cnp-azuredevops-libraries
-            parameters:
-              serviceConnection: $(serviceConnection)
-              environment: ${{ parameters.env }}
-              subscriptionIdVariableName: 'SUBSCRIPTION_ID'
-              storageAccountVariableName: 'STORAGE_ACCOUNT'
-              keyVaultVariableName: 'KEY_VAULT'
+              - template: steps/terraform.yaml@cnp-azuredevops-libraries
+                parameters:
+                  overrideAction: ${{ parameters.action }}
+                  environment: ${{ component.env  }}
+                  component: "01-network"
+                  serviceConnection: "DTS-MGMT-WIF"
+                  fallbackGenerateIdToken: true
+                  backendResourceGroupName: "azure-control-${{ component.env }}-rg"
+                  backendStorageAccountName: "$(STORAGE_ACCOUNT)"
+                  terraformInitSubscription: ${{ variables.tfInitSub }}
+                  product: $(product)
+                  publishPlanResults: ${{ variables.publishPlanResults }}
+                  location: ${{ parameters.location }}
+                  tfVarsFile: "$(System.DefaultWorkingDirectory)/$(buildRepoSuffix)/environments/01-network/${{ component.env }}.tfvars"
+                  planCommandOptions: "-var project=$(project) -var control_vault=$(KEY_VAULT) -var subscription_id=$(SUBSCRIPTION_ID)"
 
-          - template: steps/terraform.yaml@cnp-azuredevops-libraries
-            parameters:
-              overrideAction: ${{ parameters.action }}
-              environment: ${{ parameters.env  }}
-              component: "01-network"
-              serviceConnection: "OPS-APPROVAL-GATE-MGMT-ENVS"
-              terraformInitSubscription: ${{ variables.tfInitSub }}
-              product: $(product)
-              location: ${{ parameters.location }}
-              tfVarsFile: "$(System.DefaultWorkingDirectory)/$(buildRepoSuffix)/environments/01-network/${{ parameters.env }}.tfvars"
-              planCommandOptions: "-var project=$(project) -var control_vault=$(KEY_VAULT) -var subscription_id=$(SUBSCRIPTION_ID)"
-              initCommandOptions: >
-                -var subscription_id=$(SUBSCRIPTION_ID)
-                -backend-config storage_account_name=$(STORAGE_ACCOUNT)
+      - stage: Managed_Identity_${{ component.env }}
+        displayName: "${{ upper(component.env) }}: Managed_Identity"
+        pool:
+          ${{ if eq(parameters.agentPoolType, 'hosted') }}:
+            vmImage: ${{ variables.hostedVmImage }}
+          ${{ else }}:
+            name: ${{ variables.selfHostedAgentPool }}
+        condition: and(succeeded(), or(ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.Precheck.outputs['PreChecks.detect_pr_envs.prRunAllEnvs'], 'true'), contains(dependencies.Precheck.outputs['PreChecks.detect_pr_envs.prTargetEnvs'], ',${{ component.env }},')))
+        dependsOn:
+          - Network_${{ component.env }}
+        jobs:
+          - job: Managed_Identity
+            steps:
+              - template: steps/terraform.yaml@cnp-azuredevops-libraries
+                parameters:
+                  overrideAction: ${{ parameters.action }}
+                  environment: ${{ component.env }}
+                  component: "05-mis"
+                  serviceConnection: ${{ component.serviceConnection }}
+                  fallbackGenerateIdToken: true
+                  terraformInitSubscription: ${{ variables.tfInitSub }}
+                  product: $(product)
+                  publishPlanResults: ${{ variables.publishPlanResults }}
+                  location: ${{ parameters.location }}
+                  tfVarsFile: NULL
+                  planCommandOptions: "-var project=$(project) -var control_vault=$(controlKeyVault) -var subscription_id=$(ARM_SUBSCRIPTION_ID) "
 
+      - stage: Aks_${{ component.env }}
+        displayName: "${{ upper(component.env) }}: AKS clusters"
+        pool:
+          ${{ if eq(parameters.agentPoolType, 'hosted') }}:
+            vmImage: ${{ variables.hostedVmImage }}
+          ${{ else }}:
+            name: ${{ variables.selfHostedAgentPool }}
+        dependsOn:
+          - Managed_Identity_${{ component.env }}
+        condition: |
+          and(
+            or(ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.Precheck.outputs['PreChecks.detect_pr_envs.prRunAllEnvs'], 'true'), contains(dependencies.Precheck.outputs['PreChecks.detect_pr_envs.prTargetEnvs'], ',${{ component.env }},')),
+            or (
+              and(
+                succeeded(),
+                in(variables['Build.Reason'], 'Manual', 'PullRequest'),
+                in('${{ parameters.cluster }}', '00', '01'),
+                eq(dependencies.CheckingClusters_${{ component.env }}.outputs['CheckingClusters.check_clusters.cluster_deploy'], '${{ parameters.cluster }}')
+              ),
+              and(
+                succeeded(),
+                in(variables['Build.Reason'], 'Manual', 'PullRequest'),
+                eq('${{ parameters.cluster }}', 'All')
+              ),
+              and(succeeded(), in(variables['Build.Reason'], 'PullRequest', 'Manual')),
+              and(succeeded(), eq(variables['isMain'], true), eq(variables['isAutoTriggered'], true))
+            )
+          )
+        jobs:
+          - job: DeployInfrastructure
+            timeoutInMinutes: 180
+            steps:
+              - template: pipeline-steps/deploy-service.yaml
+                parameters:
+                  environment: ${{ component.env }}
+                  location: ${{ parameters.location }}
+                  serviceConnection: ${{ component.serviceConnection }}
+                  fallbackGenerateIdToken: true
+                  stack: "aks"
+                  project: $(project)
+                  tfInitSub: ${{ variables.tfInitSub }}
+                  product: $(product)
+                  publishPlanResults: ${{ variables.publishPlanResults }}
+                  action: ${{ parameters.action }}
+                  ${{ if ne(parameters['cluster'], 'All') }}:
+                    targetCommand: >-
+                      -target azurerm_resource_group.kubernetes_resource_group["\"${{parameters.cluster}}\""]
+                      -target module.kubernetes["\"${{parameters.cluster}}\""]
+                      -target azurerm_role_assignment.dev_to_stg["\"${{parameters.cluster}}\""]
+                      -target data.azurerm_resource_group.mi_stg_rg[0]
+                      -target azurerm_role_assignment.jenkins_environment_mi_aks_admin["\"${{parameters.cluster}}\""]
+                      -target azurerm_role_assignment.jenkins_environment_mi_network_contributor
 
-  - stage: Managed_Identity
-    displayName: "Managed_Identity"
-    dependsOn: Network
-    jobs:
-      - job: Managed_Identity
-        steps:
-          - template: steps/terraform.yaml@cnp-azuredevops-libraries
-            parameters:
-              overrideAction: ${{ parameters.action }}
-              environment: ${{ parameters.env }}
-              component: "05-mis"
-              serviceConnection: $(serviceConnection)
-              terraformInitSubscription: ${{ variables.tfInitSub }}
-              product: $(product)
-              location: ${{ parameters.location }}
-              tfVarsFile: "$(System.DefaultWorkingDirectory)/$(buildRepoSuffix)/environments/05-mis/${{ parameters.env }}.tfvars"
-              planCommandOptions: "-var project=$(project) -var control_vault=$(controlKeyVault) -var subscription_id=$(ARM_SUBSCRIPTION_ID) "
-         
-  - stage: Aks
-    displayName: "AKS clusters"
-    pool: hmcts-cftptl-agent-pool
-    dependsOn:
-      - Managed_Identity
-    jobs:
-      - job: DeployInfrastructure
-        timeoutInMinutes: 180
-        steps:
-          - template: pipeline-steps/deploy-service.yaml
-            parameters:
-              environment: ${{ parameters.env }}
-              location: ${{ parameters.location }}
-              serviceConnection: $(serviceConnection)
-              stack: "aks"
-              project: $(project)
-              tfInitSub: ${{ variables.tfInitSub }}
-              product: $(product)
-              action: ${{ parameters.action }}
-              ${{ if ne(parameters['cluster'], 'All') }}:
-                targetCommand: '-target azurerm_resource_group.kubernetes_resource_group["\"${{parameters.cluster}}\""] -target module.kubernetes["\"${{parameters.cluster}}\""] -target azurerm_role_assignment.dev_to_stg["\"${{parameters.cluster}}\""] -target data.azurerm_resource_group.mi_stg_rg[0]'
-
- 
-  - stage: BootStrapClusters
-    displayName: "BootStrap Clusters"
-    dependsOn: Aks
-    jobs:
-      - job: BootStrap
+      - stage: BootStrapClusters_${{ component.env }}
+        displayName: "${{ upper(component.env) }}: BootStrap Clusters"
+        pool:
+          ${{ if eq(parameters.agentPoolType, 'hosted') }}:
+            vmImage: ${{ variables.hostedVmImage }}
+          ${{ else }}:
+            name: ${{ variables.selfHostedAgentPool }}
+        dependsOn:
+          - Aks_${{ component.env }}
+        condition: and(succeeded(), eq(variables['finalAction'], 'apply'))
         variables:
           clusters: ${{ parameters.cluster }}
-        steps:
-          - template: pipeline-steps/bootstrap.yaml
-            parameters:
-              environment: ${{ parameters.env }}
-              serviceConnection: $(serviceConnection)
+        jobs:
+          - job: UpdateOidcIssuerUrl
+            steps:
+              - checkout: self
+              - checkout: sds-flux-config
+              - checkout: cnp-azuredevops-libraries
+              - template: steps/update-oidc-issuer-url.yaml@cnp-azuredevops-libraries
+                parameters:
+                  serviceConnection: ${{ component.serviceConnection }}
+                  environment: ${{ component.env }}
+                  cluster: ${{ parameters.cluster }}
+                  clusterPrefix: ss
+                  fluxConfigEnvironment: ${{ component.env }}
+                  fluxConfigRepo: sds-flux-config
+                  gitTokenSecret: aks-sds-deploy-bootstrap-issuer-url-token
+          - job: BootStrap
+            steps:
+              - checkout: self
+              - checkout: cnp-azuredevops-libraries
+              - template: pipeline-steps/bootstrap.yaml
+                parameters:
+                  environment: ${{ component.env }}
+                  serviceConnection: ${{ component.serviceConnection }}
 
-  - stage: PipelineTests
-    displayName: "PipelineTests"
-    dependsOn: BootStrapClusters
-    jobs:
-      - job: PipelineTests
+      - stage: PipelineTests_${{ component.env }}
+        displayName: "${{ upper(component.env) }}: PipelineTests"
         pool:
-          vmImage: ${{ variables.agentPool }}
-        timeoutInMinutes: ${{ variables.timeoutInMinutes }}
-        condition: and(succeeded(), eq(variables['isMain'], true), eq('${{ parameters.action }}', 'apply'))
+          ${{ if eq(parameters.agentPoolType, 'hosted') }}:
+            vmImage: ${{ variables.hostedVmImage }}
+          ${{ else }}:
+            name: ${{ variables.selfHostedAgentPool }}
+        dependsOn:
+          - BootStrapClusters_${{ component.env }}
+        condition: and(succeeded(), eq(variables['finalAction'], 'apply'))
+        jobs:
+          - job: PipelineTests
+            timeoutInMinutes: ${{ variables.timeoutInMinutes }}
+            steps:
+              - template: steps/pipeline-tests-jest.yaml@cnp-azuredevops-libraries
+                parameters:
+                  workingDirectory: $(Pipeline.Workspace)/s/aks-sds-deploy/scripts
+                  junit_output_dir: $(Pipeline.Workspace)/s/aks-sds-deploy/environments/junit
+                  environment: ${{ component.env }}
+                  product: ${{ variables.product }}
+                  test_title: "${{ component.env }}_${{ parameters.cluster }}_${{ parameters.location }}"
+                  test_pattern: pipeline.test.ts
+
+  - stage: Analyse_plans
+    displayName: "Analyse terraform plan"
+    pool:
+      ${{ if eq(parameters.agentPoolType, 'hosted') }}:
+        vmImage: ${{ variables.hostedVmImage }}
+      ${{ else }}:
+        name: ${{ variables.selfHostedAgentPool }}
+    condition: and(eq('${{ parameters.action }}', 'Plan'), succeededOrFailed())
+    dependsOn:
+      - ${{ each component in parameters.environment_components }}:
+        - Aks_${{ component.env }}
+    jobs:
+      - job: AnalysePlans
         steps:
-          - template: steps/pipeline-tests-jest.yaml@cnp-azuredevops-libraries
+          - template: steps/terraform-plan-analyse.yaml@cnp-azuredevops-libraries
             parameters:
-              workingDirectory: $(Pipeline.Workspace)/s/aks-sds-deploy/scripts
-              junit_output_dir: $(Pipeline.Workspace)/s/aks-sds-deploy/environments/junit
-              environment: ${{ parameters.env }}
-              product: ${{ variables.product }}
-              test_title: '${{ parameters.env }}_${{ parameters.cluster }}_${{ parameters.location }}'
-              test_pattern: pipeline.test.ts
+              serviceConnection: DTS-CFTPTL-INTSVC-WIF
