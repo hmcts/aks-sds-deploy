@@ -25,7 +25,7 @@ data "azuread_service_principal" "aks_auto_shutdown" {
 
 module "kubernetes" {
   for_each    = var.env == "sbox" && var.cluster_automatic ? { for k, v in var.clusters : k => v if k == "00" } : var.clusters
-  source      = "git::https://github.com/hmcts/aks-module-kubernetes.git?ref=4.x"
+  source      = "git::https://github.com/hmcts/aks-module-kubernetes.git?ref=master"
   environment = var.env
   location    = var.location
 
@@ -87,7 +87,7 @@ module "kubernetes" {
 
   node_os_maintenance_window_config = each.value.node_os_maintenance_window_config
 
-  additional_node_pools = contains(["sbox"], var.env) ? tolist([
+  additional_node_pools = concat([
     {
       name                = "linux"
       vm_size             = lookup(each.value.linux_node_pool, "vm_size", "Standard_D4ds_v5")
@@ -97,34 +97,10 @@ module "kubernetes" {
       os_type             = "Linux"
       os_sku              = null
       node_taints         = []
-      enable_auto_scaling = true
-      mode                = "User"
-    },
-    {
-      name                = "cronjob"
-      vm_size             = "Standard_D4ds_v5"
-      min_count           = 0
-      max_count           = 10
-      max_pods            = 30
-      os_type             = "Linux"
-      os_sku              = null
-      node_taints         = ["dedicated=jobs:NoSchedule"]
       enable_auto_scaling = true
       mode                = "User"
     }
-    ]) : tolist([
-    {
-      name                = "linux"
-      vm_size             = lookup(each.value.linux_node_pool, "vm_size", "Standard_D4ds_v5")
-      min_count           = lookup(each.value.linux_node_pool, "min_nodes", 2)
-      max_count           = lookup(each.value.linux_node_pool, "max_nodes", 10)
-      max_pods            = lookup(each.value.linux_node_pool, "max_pods", 30)
-      os_type             = "Linux"
-      os_sku              = null
-      node_taints         = []
-      enable_auto_scaling = true
-      mode                = "User"
-    },
+    ], contains(["sbox"], var.env) ? [] : [
     {
       name                = "msnode"
       vm_size             = each.value.windows_node_pool.vm_size
@@ -133,10 +109,12 @@ module "kubernetes" {
       max_pods            = each.value.windows_node_pool.max_pods
       os_type             = "Windows"
       os_sku              = each.value.windows_node_pool.os_sku
+      fips_enabled        = each.value.windows_node_pool.fips_enabled
       node_taints         = ["kubernetes.io/os=windows:NoSchedule"]
       enable_auto_scaling = true
       mode                = "User"
-    },
+    }
+    ], [
     {
       name                = "cronjob"
       vm_size             = "Standard_D4ds_v5"
