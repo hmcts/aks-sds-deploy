@@ -21,7 +21,7 @@ sources:
       owner: "updatecli"
       repository: "updatecli"
       token: '{{ or .github.token (requiredEnv "UPDATECLI_GITHUB_TOKEN") }}'
-      username: "{{ .github.username }}"
+      username: "{{ .github.user }}"
       versionfilter:
         kind: semver
 
@@ -40,12 +40,12 @@ targets:
     kind: yaml
     spec:
       file: ".github/workflows/run-updatecli.yaml"
-      key: "jobs.updatecli.steps[2].with.version"
+      key: "$.jobs.updatecli.steps[2].with.version"
     scmid: default
 
-pullrequests:
+actions:
   default:
-    kind: github
+    kind: github/pullrequest
     scmid: default
     title: '[updatecli] Bump updatecli version to {{ source "latestUpdatecliVersion" }}'
     spec:

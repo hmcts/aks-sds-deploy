@@ -2,6 +2,13 @@
 
 Terraform code to deploy Shared Services AKS Cluster and underlying infrastructure.
 
+## AKS upgrades
+
+Follow the [AKS upgrade runbook](https://hmcts.github.io/ops-runbooks/aks/upgrading-aks-clusters.html).
+Run Pluto checks locally before upgrading clusters through Azure Portal. After each upgrade completes, raise a PR to make the code match, then run the environment deployment pipeline to reconcile Terraform state.
+
+Updatecli and Pluto no longer run as GitHub Actions workflows in this repository. The files under `updatecli/` are retained for reference and are not invoked by CI.
+
 ## Warning
 
 When merging to this repo please check your plans for AKS version changes.
