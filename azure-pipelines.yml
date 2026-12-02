@@ -145,6 +145,10 @@ stages:
 
           - ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
               - checkout: cnp-azuredevops-libraries
+              - task: Bash@3
+                displayName: Test pipeline smoke checks
+                inputs:
+                  filePath: '$(Build.SourcesDirectory)/aks-sds-deploy/scripts/tests/pipeline-smoke-test.test.sh'
               - task: ShellScript@2
                 name: detect_pr_envs
                 displayName: Detect PR target environments
@@ -406,14 +410,31 @@ stages:
           - job: PipelineTests
             timeoutInMinutes: ${{ variables.timeoutInMinutes }}
             steps:
-              - template: steps/pipeline-tests-jest.yaml@cnp-azuredevops-libraries
-                parameters:
-                  workingDirectory: $(Pipeline.Workspace)/s/aks-sds-deploy/scripts
-                  junit_output_dir: $(Pipeline.Workspace)/s/aks-sds-deploy/environments/junit
-                  environment: ${{ component.env }}
-                  product: ${{ variables.product }}
-                  test_title: "${{ component.env }}_${{ parameters.cluster }}_${{ parameters.location }}"
-                  test_pattern: pipeline.test.ts
+              - checkout: self
+              - checkout: cnp-azuredevops-libraries
+              - task: Bash@3
+                displayName: Get variables for pipeline tests
+                inputs:
+                  filePath: $(System.DefaultWorkingDirectory)/cnp-azuredevops-libraries/scripts/pipeline-test-variables.sh
+                env:
+                  ENVIRONMENT: ${{ component.env }}
+                  PRODUCT: ${{ variables.product }}
+              - task: Bash@3
+                displayName: Run pipeline smoke tests
+                inputs:
+                  filePath: $(Pipeline.Workspace)/s/aks-sds-deploy/scripts/pipeline-smoke-test.sh
+                env:
+                  APP_NAME: $(APP_NAME)
+                  TEST_URL: '$(APP_NAME)$(DNS_ENVIRONMENT).platform.hmcts.net'
+                  JUNIT_OUTPUT_PATH: '$(Agent.TempDirectory)/pipeline-smoke-$(System.JobId).xml'
+              - task: PublishTestResults@2
+                displayName: Publish pipeline tests
+                condition: always()
+                inputs:
+                  testResultsFormat: JUnit
+                  failTaskOnFailedTests: true
+                  testResultsFiles: '$(Agent.TempDirectory)/pipeline-smoke-$(System.JobId).xml'
+                  testRunTitle: 'Tests (${{ component.env }}_${{ parameters.cluster }}_${{ parameters.location }})'
 
   - stage: Analyse_plans
     displayName: "Analyse terraform plan"
