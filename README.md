@@ -2,6 +2,10 @@
 
 Terraform code to deploy Shared Services AKS Cluster and underlying infrastructure.
 
+## Post-deployment smoke tests
+
+After bootstrap, the pipeline uses `curl` and `jq` to check the application redirect, health endpoint and HTTPS response. Failures stop dependent stages and are published as JUnit results.
+
 ## Warning
 
 When merging to this repo please check your plans for AKS version changes.
