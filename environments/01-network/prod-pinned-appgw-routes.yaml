@@ -1,6 +1,6 @@
 # This file contains the additional routes for the application gateway that need to be pinned to a specific Palo.
 # Change this IP to 10.11.8.38 to "failover" to the other Palo.
-next_hop_address: 10.11.8.38
+next_hop_address: 10.11.8.37
 appgw_routes:
   - Interim-Hosting-12:
     address_prefix: 10.23.12.0/22
