@@ -140,6 +140,7 @@ echo "Deploying Flux - Generating WI manifests"
 download_files "https://api.github.com/repos/hmcts/sds-flux-config/contents/apps/flux-system/workload-identity" \
 "${TMP_DIR}/gotk" \
 "s|\${WI_CLUSTER}|$ENVIRONMENT-$CLUSTER_NAME|g" \
+"s|\${CLUSTER}|$CLUSTER_NAME|g" \
 "s|\${ENVIRONMENT}|$ENVIRONMENT|g" \
 "s|\${ISSUER_URL}|$ISSUER_URL|g"
 
