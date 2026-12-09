@@ -16,7 +16,8 @@ clusters = {
 
     windows_node_pool = {
       max_pods = 50
-      os_sku   = "Windows2022"
+      os_sku   = "Windows2025"
+      fips_enabled = true
     }
 
     availability_zones = ["1", "2", "3"]
