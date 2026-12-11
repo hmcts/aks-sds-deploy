@@ -45,7 +45,8 @@ clusters = {
     }
 
     windows_node_pool = {
-      os_sku = "Windows2022"
+      os_sku       = "Windows2025"
+      fips_enabled = true
     }
 
     node_os_maintenance_window_config = {
